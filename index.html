@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Product Search Engine</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      margin: 0;
+      padding: 20px;
+    }
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    input, select, button {
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    button {
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #0056b3;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 10px;
+      text-align: center;
+    }
+    th {
+      background: #007bff;
+      color: white;
+    }
+    .delete-btn {
+      background: red;
+      color: white;
+      border: none;
+      padding: 6px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .delete-btn:hover {
+      background: darkred;
+    }
+    .edit-btn {
+      background: orange;
+      color: white;
+      border: none;
+      padding: 6px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .edit-btn:hover {
+      background: darkorange;
+    }
+    /* Add Product Form */
+    #addForm {
+      display: none;
+      margin: 15px auto;
+      padding: 15px;
+      background: #fff;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      width: 400px;
+      text-align: center;
+    }
+    #addForm h3 {
+      margin-bottom: 10px;
+    }
+    /* Sidebar */
+    #menuBtn {
+      background: #007bff;
+      color: #fff;
+      padding: 10px 15px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+    #sideMenu {
+      height: 100%;
+      width: 0;
+      position: fixed;
+      top: 0;
+      left: 0;
+      background-color: #f9f9f9; /* light background */
+      border-right: 1px solid #ccc;
+      overflow-x: hidden;
+      transition: 0.3s;
+      padding-top: 60px;
+      z-index: 1000;
+    }
+    #sideMenu a, #sideMenu button, #sideMenu select {
+      display: block;
+      padding: 12px;
+      margin: 10px;
+      text-align: left;
+      border: none;
+      background: #007bff;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    #sideMenu a:hover, #sideMenu button:hover {
+      background: #0056b3;
+    }
+    #sideMenu .closeBtn {
+      position: absolute;
+      top: 15px;
+      right: 20px;
+      font-size: 20px;
+      background: red;
+    }
+    #productCount {
+      margin: 10px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h2>📦 Product Search Engine</h2>
+
+  <!-- Menu Button -->
+  <button id="menuBtn" onclick="openMenu()">☰ Menu</button>
+
+  <!-- Sidebar -->
+  <div id="sideMenu">
+    <button class="closeBtn" onclick="closeMenu()">✖</button>
+    <button onclick="toggleAddForm()">➕ Add Product</button>
+    <button onclick="exportExcel()">⬇ Export Excel</button>
+    <input type="file" id="importFile" onchange="importExcel(event)">
+    <select id="categoryFilter" onchange="filterByCategory()">
+      <option value="">All Categories</option>
+      <option value="Mobile">Mobile</option>
+      <option value="Smart Phone">Smart Phone</option>
+      <option value="Mobile Back Case">Mobile Back Case</option>
+      <option value="Charger">Charger</option>
+      <option value="Headphone Wired">Headphone Wired</option>
+      <option value="Headphone Wireless">Headphone Wireless</option>
+      <option value="Laptop">Laptop</option>
+      <option value="Accessories">Accessories</option>
+      <option value="Tablet">Tablet</option>
+    </select>
+    <div id="productCount">Total Products: 0</div>
+  </div>
+
+  <!-- Search -->
+  <input type="text" id="searchBox" placeholder="🔍 Search products..." onkeyup="searchProduct()">
+
+  <!-- Add Product Form -->
+  <div id="addForm">
+    <h3 id="formTitle">Add New Product</h3>
+    <input type="hidden" id="editIndex">
+    <input type="text" id="productName" placeholder="Product Name"><br><br>
+    <input type="text" id="productPrice" placeholder="Price"><br><br>
+    <input type="number" id="productStock" placeholder="Available Stock"><br><br>
+    <select id="productCategory">
+      <option value="">Select Category</option>
+      <option value="Mobile">Mobile</option>
+      <option value="Smart Phone">Smart Phone</option>
+      <option value="Mobile Back Case">Mobile Back Case</option>
+      <option value="Charger">Charger</option>
+      <option value="Headphone Wired">Headphone Wired</option>
+      <option value="Headphone Wireless">Headphone Wireless</option>
+      <option value="Laptop">Laptop</option>
+      <option value="Accessories">Accessories</option>
+      <option value="Tablet">Tablet</option>
+    </select><br><br>
+    <button onclick="saveProduct()">✅ Save Product</button>
+  </div>
+
+  <!-- Product Table -->
+  <table id="productTable">
+    <thead>
+      <tr>
+        <th>Product Name</th>
+        <th>Price</th>
+        <th>Stock</th>
+        <th>Category</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    let products = [];
+
+    // Load products from localStorage
+    window.onload = function() {
+      products = JSON.parse(localStorage.getItem("products")) || [];
+      renderTable();
+    };
+
+    function openMenu() {
+      document.getElementById("sideMenu").style.width = "250px";
+    }
+    function closeMenu() {
+      document.getElementById("sideMenu").style.width = "0";
+    }
+
+    function toggleAddForm() {
+      const form = document.getElementById('addForm');
+      form.style.display = form.style.display === "none" ? "block" : "none";
+      if (form.style.display === "block") resetForm();
+    }
+
+    function saveProduct() {
+      const name = document.getElementById('productName').value;
+      const price = document.getElementById('productPrice').value;
+      const stock = document.getElementById('productStock').value;
+      const category = document.getElementById('productCategory').value;
+      const editIndex = document.getElementById('editIndex').value;
+
+      if (!name || !price || !stock || !category) {
+        alert("Please fill all fields!");
+        return;
+      }
+
+      if (editIndex === "") {
+        products.push({ name, price, stock, category });
+      } else {
+        products[editIndex] = { name, price, stock, category };
+      }
+
+      saveToLocalStorage();
+      renderTable();
+      resetForm();
+      document.getElementById('addForm').style.display = "none";
+    }
+
+    function resetForm() {
+      document.getElementById('formTitle').innerText = "Add New Product";
+      document.getElementById('editIndex').value = "";
+      document.getElementById('productName').value = "";
+      document.getElementById('productPrice').value = "";
+      document.getElementById('productStock').value = "";
+      document.getElementById('productCategory').value = "";
+    }
+
+    function renderTable() {
+      const table = document.querySelector("#productTable tbody");
+      table.innerHTML = "";
+      products.forEach((prod, index) => {
+        const row = table.insertRow();
+        row.innerHTML = `
+          <td>${prod.name}</td>
+          <td>${prod.price}</td>
+          <td>${prod.stock}</td>
+          <td>${prod.category}</td>
+          <td>
+            <button class="edit-btn" onclick="editProduct(${index})">Edit</button>
+            <button class="delete-btn" onclick="deleteProduct(${index})">Delete</button>
+          </td>
+        `;
+      });
+      document.getElementById("productCount").innerText = "Total Products: " + products.length;
+    }
+
+    function editProduct(index) {
+      const prod = products[index];
+      document.getElementById('productName').value = prod.name;
+      document.getElementById('productPrice').value = prod.price;
+      document.getElementById('productStock').value = prod.stock;
+      document.getElementById('productCategory').value = prod.category;
+      document.getElementById('editIndex').value = index;
+      document.getElementById('formTitle').innerText = "Edit Product";
+      document.getElementById('addForm').style.display = "block";
+    }
+
+    function deleteProduct(index) {
+      products.splice(index, 1);
+      saveToLocalStorage();
+      renderTable();
+    }
+
+    function saveToLocalStorage() {
+      localStorage.setItem("products", JSON.stringify(products));
+    }
+
+    // Search
+    function searchProduct() {
+      const filter = document.getElementById("searchBox").value.toUpperCase();
+      const rows = document.querySelector("#productTable tbody").rows;
+      for (let row of rows) {
+        const name = row.cells[0].textContent.toUpperCase();
+        const category = row.cells[3].textContent.toUpperCase();
+        row.style.display = (name.indexOf(filter) > -1 || category.indexOf(filter) > -1) ? "" : "none";
+      }
+    }
+
+    // Filter by Category
+    function filterByCategory() {
+      const filter = document.getElementById("categoryFilter").value.toUpperCase();
+      const rows = document.querySelector("#productTable tbody").rows;
+      for (let row of rows) {
+        const category = row.cells[3].textContent.toUpperCase();
+        row.style.display = (filter === "" || category === filter) ? "" : "none";
+      }
+    }
+
+    // Export Excel
+    function exportExcel() {
+      const table = document.getElementById("productTable");
+      const wb = XLSX.utils.table_to_book(table, { sheet: "Products" });
+      XLSX.writeFile(wb, "products.xlsx");
+    }
+
+    // Import Excel
+    function importExcel(event) {
+      const file = event.target.files[0];
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: "array" });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+        const importedProducts = [];
+        json.slice(1).forEach(row => {
+          if (row.length > 0) {
+            importedProducts.push({
+              name: row[0],
+              price: row[1],
+              stock: row[2],
+              category: row[3]
+            });
+          }
+        });
+
+        products = products.concat(importedProducts);
+        saveToLocalStorage();
+        renderTable();
+      };
+      reader.readAsArrayBuffer(file);
+    }
+  </script>
+</body>
+</html>
